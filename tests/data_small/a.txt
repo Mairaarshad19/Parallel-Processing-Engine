@@ -1,0 +1,3 @@
+hello world
+this is an error line
+Error in lower and ERROR upper

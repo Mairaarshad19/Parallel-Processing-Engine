@@ -1,0 +1,4 @@
+one two three
+error error error
+
+last line without newline
