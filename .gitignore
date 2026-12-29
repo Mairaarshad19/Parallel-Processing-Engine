@@ -1,0 +1,16 @@
+# build output
+build/
+*.o
+ppe
+ppe_debug
+
+# generated data and logs
+data/
+*.log
+__pycache__/
+
+# editors
+.vscode/
+.idea/
+*.swp
+.DS_Store
