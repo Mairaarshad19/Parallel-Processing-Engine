@@ -4,7 +4,9 @@
 #include <vector>
 
 #include "cli.h"
+#include "engine.h"
 #include "file_scanner.h"
+#include "partitioner.h"
 #include "result.h"
 #include "sequential_runner.h"
 #include "tasks.h"
@@ -45,26 +47,68 @@ int main(int argc, char** argv) {
     cfg.keyword = opt.keyword;
     cfg.ignore_case = opt.ignore_case;
 
-    if (opt.mode == Mode::Parallel || opt.benchmark) {
-        // The parallel engines are added in the next phases.
-        util::log_error("parallel mode is not implemented yet, use --mode sequential");
+    if (opt.benchmark) {
+        util::log_error("--benchmark is not implemented yet");
         return 2;
     }
 
     std::printf("Task:            %s\n", to_string(opt.task));
     std::printf("Directory:       %s (%zu files, %s)\n", opt.dir.c_str(), files.size(),
                 util::human_bytes(total_size(files)).c_str());
-    std::printf("Mode:            sequential (1 process)\n");
+
+    // ---- sequential mode: one process does everything ----
+    if (opt.mode == Mode::Sequential) {
+        std::printf("Mode:            sequential (1 process)\n");
+        std::printf("------------------------------------------\n");
+        Result r = run_sequential(files, cfg);
+        if (util::g_interrupted) {
+            util::log_error("interrupted");
+            return 2;
+        }
+        print_result(r, opt.task, opt.keyword);
+        std::printf("------------------------------------------\n");
+        std::printf("Sequential time: %.2f ms (scan time: %.2f ms)\n", r.elapsed_ms, scan_ms);
+        return 0;
+    }
+
+    // ---- parallel mode ----
+    auto groups = partition_files(files, opt.procs, opt.partition);
+    std::printf("Mode:            parallel (ipc=%s, partition=%s)\n", to_string(opt.ipc),
+                to_string(opt.partition));
+    if (groups.size() < static_cast<size_t>(opt.procs) && !files.empty())
+        std::printf("Workers:         %zu (only %zu files, so fewer than the %d requested)\n",
+                    groups.size(), files.size(), opt.procs);
+    else
+        std::printf("Workers:         %zu\n", groups.size());
     std::printf("------------------------------------------\n");
 
-    Result r = run_sequential(files, cfg);
-    if (util::g_interrupted) {
-        util::log_error("interrupted");
+    ParallelOutcome po;
+    if (opt.ipc == Ipc::Pipe) {
+        po = run_pipe_engine(groups, cfg);
+    } else {
+        util::log_error("the shared memory engine is not implemented yet, use --ipc pipe");
+        return 2;
+    }
+    if (!po.ok) {
+        util::log_error(po.error);
         return 2;
     }
 
-    print_result(r, opt.task, opt.keyword);
+    print_result(po.merged, opt.task, opt.keyword);
     std::printf("------------------------------------------\n");
-    std::printf("Sequential time: %.2f ms (scan time: %.2f ms)\n", r.elapsed_ms, scan_ms);
+    std::printf("Parallel time:   %.2f ms (scan time: %.2f ms)\n", po.total_ms, scan_ms);
+
+    if (opt.verify) {
+        // Run the same job in one process and compare every counter.
+        Result seq = run_sequential(files, cfg);
+        std::printf("Sequential time: %.2f ms\n", seq.elapsed_ms);
+        if (po.total_ms > 0) std::printf("Speedup:         %.2fx\n", seq.elapsed_ms / po.total_ms);
+        if (same_counts(po.merged, seq)) {
+            std::printf("Verification:    PASS (parallel result equals sequential result)\n");
+        } else {
+            std::printf("Verification:    FAIL (parallel result differs from sequential result)\n");
+            return 3;
+        }
+    }
     return 0;
 }
