@@ -86,8 +86,7 @@ int main(int argc, char** argv) {
     if (opt.ipc == Ipc::Pipe) {
         po = run_pipe_engine(groups, cfg);
     } else {
-        util::log_error("the shared memory engine is not implemented yet, use --ipc pipe");
-        return 2;
+        po = run_shm_engine(groups, cfg);
     }
     if (!po.ok) {
         util::log_error(po.error);
