@@ -68,6 +68,7 @@ int main(int argc, char** argv) {
         print_result(r, opt.task, opt.keyword);
         std::printf("------------------------------------------\n");
         std::printf("Sequential time: %.2f ms (scan time: %.2f ms)\n", r.elapsed_ms, scan_ms);
+        if (r.errors > 0) util::log_warning(std::to_string(r.errors) + " file(s) could not be read");
         return 0;
     }
 
@@ -96,6 +97,8 @@ int main(int argc, char** argv) {
     print_result(po.merged, opt.task, opt.keyword);
     std::printf("------------------------------------------\n");
     std::printf("Parallel time:   %.2f ms (scan time: %.2f ms)\n", po.total_ms, scan_ms);
+    if (po.merged.errors > 0)
+        util::log_warning(std::to_string(po.merged.errors) + " file(s) could not be read");
 
     if (opt.verify) {
         // Run the same job in one process and compare every counter.
