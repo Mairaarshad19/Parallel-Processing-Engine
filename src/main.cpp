@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 
+#include "benchmark.h"
 #include "cli.h"
 #include "engine.h"
 #include "file_scanner.h"
@@ -47,10 +48,7 @@ int main(int argc, char** argv) {
     cfg.keyword = opt.keyword;
     cfg.ignore_case = opt.ignore_case;
 
-    if (opt.benchmark) {
-        util::log_error("--benchmark is not implemented yet");
-        return 2;
-    }
+    if (opt.benchmark) return run_benchmark(opt, files, cfg);
 
     std::printf("Task:            %s\n", to_string(opt.task));
     std::printf("Directory:       %s (%zu files, %s)\n", opt.dir.c_str(), files.size(),
