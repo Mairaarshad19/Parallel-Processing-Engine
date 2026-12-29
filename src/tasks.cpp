@@ -1,7 +1,10 @@
 #include "tasks.h"
 
+#include <unistd.h>
+
 #include <cctype>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 
 #include "util.h"
@@ -96,6 +99,10 @@ Result run_task_on_files(const std::vector<FileInfo>& files, const TaskConfig& c
     Result r;
     const std::string keyword = cfg.ignore_case ? to_lower(cfg.keyword) : cfg.keyword;
 
+    // Test hook: PPE_TEST_DELAY_MS makes every file take that many extra
+    // milliseconds, so the test script has time to press "Ctrl+C" mid run.
+    const char* delay_env = std::getenv("PPE_TEST_DELAY_MS");
+    const useconds_t delay_us = delay_env ? static_cast<useconds_t>(std::atoi(delay_env)) * 1000 : 0;
 
     for (const FileInfo& file : files) {
         // In a normal run this flag only changes in the parent process, so the
@@ -109,6 +116,7 @@ Result run_task_on_files(const std::vector<FileInfo>& files, const TaskConfig& c
             search_file(file.path, keyword, cfg.ignore_case, r);
 
         if (on_file_done) on_file_done();
+        if (delay_us > 0) usleep(delay_us);
     }
 
     r.elapsed_ms = timer.elapsed_ms();
